@@ -1,0 +1,62 @@
+{
+  "name": "agent-sandbox-verify",
+  "version": "0.0.0",
+  "description": "Empirical runtime security verification harness for containerized AI agent sandboxes.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "bin": {
+    "agent-sandbox-verify": "./dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./scrub": {
+      "types": "./dist/scrub.d.ts",
+      "default": "./dist/scrub.js"
+    },
+    "./sarif": {
+      "types": "./dist/sarif.d.ts",
+      "default": "./dist/sarif.js"
+    }
+  },
+  "files": [
+    "dist",
+    "scripts/sandbox-smoke-test.sh",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.json && chmod +x dist/cli.js",
+    "typecheck": "tsc -p tsconfig.test.json --noEmit",
+    "lint": "tsc -p tsconfig.test.json --noEmit",
+    "test": "rm -rf build && tsc -p tsconfig.test.json && node --test build/test/*.test.js",
+    "quickstart": "node examples/quickstart.mjs",
+    "verify": "npm run lint && npm run build && npm run test && npm run quickstart"
+  },
+  "keywords": [
+    "ai-agents",
+    "sandbox",
+    "security",
+    "verification",
+    "sarif",
+    "container-security",
+    "zero-dependency"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/andrewjerry/agent-sandbox-verify.git"
+  },
+  "bugs": {
+    "url": "https://github.com/andrewjerry/agent-sandbox-verify/issues"
+  },
+  "homepage": "https://github.com/andrewjerry/agent-sandbox-verify#readme",
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "^5.8.3"
+  }
+}

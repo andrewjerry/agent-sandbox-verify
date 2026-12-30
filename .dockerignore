@@ -1,0 +1,10 @@
+.git
+.github
+node_modules
+dist
+coverage
+examples
+test
+*.md
+!README.md
+.DS_Store

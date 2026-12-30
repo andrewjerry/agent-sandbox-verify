@@ -1,0 +1,26 @@
+name: Bug report
+description: Report a defect or unexpected verification result in agent-sandbox-verify.
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction steps
+      description: Minimal command, config, or snippet that reproduces the issue.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected vs actual behavior
+      description: What you expected to happen and what actually happened (include exit code/output).
+    validations:
+      required: true
+  - type: input
+    id: runtime
+    attributes:
+      label: Runtime & OS version
+      placeholder: "e.g. Node 22.x / Linux (Alpine 3.21) or macOS 15"
+    validations:
+      required: true
