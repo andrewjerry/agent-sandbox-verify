@@ -8,7 +8,7 @@
     "node": ">=22.0.0"
   },
   "bin": {
-    "agent-sandbox-verify": "./dist/cli.js"
+    "agent-sandbox-verify": "dist/cli.js"
   },
   "exports": {
     ".": {
