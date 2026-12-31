@@ -12,7 +12,7 @@ FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f
 LABEL org.opencontainers.image.source="https://github.com/andrewjerry/agent-sandbox-verify" \
       org.opencontainers.image.licenses="Apache-2.0" \
       org.opencontainers.image.description="Empirical runtime security verification harness for containerized AI agent sandboxes."
-RUN addgroup -S verifier && adduser -S -G verifier verifier
+RUN apk upgrade --no-cache && addgroup -S verifier && adduser -S -G verifier verifier
 WORKDIR /app
 
 COPY --from=build /app/package.json ./
