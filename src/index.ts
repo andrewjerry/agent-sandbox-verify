@@ -27,6 +27,7 @@ import {
   formatSarifReport,
   formatTextReport,
   type SarifLog,
+  type SarifOptions,
   type SarifResult,
   type SarifRule,
 } from "./reporters.js";
@@ -177,6 +178,7 @@ export {
   type PolicyEvaluator,
   type ReportFormat,
   type SarifLog,
+  type SarifOptions,
   type SarifResult,
   type SarifRule,
   type ScrubEnvOptions,

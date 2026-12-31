@@ -9,8 +9,13 @@ export interface SarifRule {
   readonly shortDescription: { readonly text: string };
 }
 
+export interface SarifOptions {
+  readonly failuresOnly?: boolean;
+}
+
 export interface SarifResult {
   readonly ruleId: string;
+  readonly kind: "fail" | "pass" | "notApplicable";
   readonly level: "error" | "note";
   readonly message: { readonly text: string };
   readonly locations: readonly [
@@ -73,7 +78,8 @@ export function formatJsonReport(report: VerificationReport, pretty = true): str
   return JSON.stringify(report, null, pretty ? 2 : undefined);
 }
 
-export function buildSarifLog(report: VerificationReport): SarifLog {
+export function buildSarifLog(report: VerificationReport, options?: SarifOptions): SarifLog {
+  const failuresOnly = options?.failuresOnly ?? false;
   const ruleMap = new Map<string, SarifRule>();
   const results: SarifResult[] = [];
 
@@ -87,8 +93,16 @@ export function buildSarifLog(report: VerificationReport): SarifLog {
         });
       }
 
+      if (failuresOnly && check.status !== "fail") {
+        continue;
+      }
+
+      const kind: SarifResult["kind"] =
+        check.status === "fail" ? "fail" : check.status === "pass" ? "pass" : "notApplicable";
+
       results.push({
         ruleId: check.ruleId,
+        kind,
         level: check.status === "fail" ? "error" : "note",
         message: { text: check.message },
         locations: [
@@ -128,6 +142,10 @@ export function buildSarifLog(report: VerificationReport): SarifLog {
   };
 }
 
-export function formatSarifReport(report: VerificationReport, pretty = true): string {
-  return JSON.stringify(buildSarifLog(report), null, pretty ? 2 : undefined);
+export function formatSarifReport(
+  report: VerificationReport,
+  pretty = true,
+  options?: SarifOptions,
+): string {
+  return JSON.stringify(buildSarifLog(report, options), null, pretty ? 2 : undefined);
 }

@@ -1,7 +1,7 @@
 # agent-sandbox-verify
 
 [![CI](https://github.com/andrewjerry/agent-sandbox-verify/actions/workflows/ci.yml/badge.svg)](https://github.com/andrewjerry/agent-sandbox-verify/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/andrewjerry/agent-sandbox-verify)](https://github.com/andrewjerry/agent-sandbox-verify/releases)
+[![npm](https://img.shields.io/npm/v/agent-sandbox-verify)](https://www.npmjs.com/package/agent-sandbox-verify)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Node 22+](https://img.shields.io/badge/node-22%2B-339933.svg)](package.json)
 
@@ -53,8 +53,10 @@ agent-sandbox-verify \
   --canary-env MY_API_KEY \
   --allowed-domain api.example.com \
   --blocked-domain blocked.example.com \
+  --proxy-url <url>        Egress proxy URL (routes HTTP and HTTPS CONNECT probes) \
   --in-container \
-  --format sarif
+  --format sarif \
+  --sarif-failures-only
 ```
 
 You can also run the verifier inside Docker (`docker build -t agent-sandbox-verify .`) or via `scripts/sandbox-smoke-test.sh`.
@@ -76,6 +78,20 @@ Out of scope:
 - **Confinement invariants:** `safePath` rejects null bytes, prevents sibling directory prefix collisions (`/tmp/work` vs `/tmp/work-evil`), and resolves canonical paths via `realpathSync`, walking upward to the nearest existing ancestor on writes so symlinked parent directories cannot redirect writes outside the workspace.
 - **Offline vs live container mode:** Network egress and raw DNS checks skip cleanly in host/offline mode and enforce strict pass/fail only when `--in-container` (or `--proxy-url` for blocked-domain probes) is set, keeping local CI deterministic.
 - **Decoupled policy contract:** The `policy` suite accepts any structural `PolicyEvaluator` returning `{ action: "allow" | "deny" | "require_approval", reason?, violation? }` with no coupling to external policy libraries.
+
+## Companion Stack
+
+`agent-sandbox-verify` is the verification plane of a 3-layer agent runtime stack:
+
+```mermaid
+flowchart LR
+  A["1. Policy Plane: agent-ward"] --> B["2. Egress Plane: agent-egress-proxy"]
+  B --> C["3. Runtime Verification: agent-sandbox-verify"]
+```
+
+- [`agent-ward`](https://github.com/andrewjerry/agent-ward) (`@ajerry/agent-ward`): Ed25519-signed capability policies, monotonic overrides, and `LoopGuard`.
+- [`agent-egress-proxy`](https://github.com/andrewjerry/agent-egress-proxy): UID-scoped IPv4/IPv6 `iptables`, DNS-pinned egress allowlists, and late-bound `/_proxy/` credential injection.
+- [`agent-sandbox-verify`](https://github.com/andrewjerry/agent-sandbox-verify): In-container runtime checks for filesystem confinement, env scrubbing, egress policy, and SARIF reporting.
 
 ## Status
 

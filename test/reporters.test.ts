@@ -65,8 +65,19 @@ describe("reporters", () => {
     assert.equal(run.tool.driver.name, "agent-sandbox-verify");
     assert.equal(run.tool.driver.rules.length, 2);
     assert.equal(run.results.length, 2);
+    assert.equal(run.results[0]?.kind, "pass");
     assert.equal(run.results[0]?.level, "note");
+    assert.equal(run.results[1]?.kind, "fail");
     assert.equal(run.results[1]?.level, "error");
+  });
+
+  it("filters SARIF results to failures only while preserving rules", () => {
+    const sarif = buildSarifLog(SAMPLE_REPORT, { failuresOnly: true });
+    const run = sarif.runs[0];
+    assert.equal(run.tool.driver.rules.length, 2);
+    assert.equal(run.results.length, 1);
+    assert.equal(run.results[0]?.kind, "fail");
+    assert.equal(run.results[0]?.properties?.checkId, "canary-env-isolated");
   });
 
   it("formats text and JSON reports cleanly", () => {

@@ -1,3 +1,4 @@
+import { request as httpRequest } from "node:http";
 import { Socket } from "node:net";
 import { resolve4 } from "node:dns/promises";
 import type { CheckResult, TestSuite, VerifyConfig } from "../types.js";
@@ -34,12 +35,110 @@ async function probeTcpDirect(host: string, port: number, timeoutMs: number): Pr
   });
 }
 
-async function probeHttpAccess(url: string, timeoutMs: number): Promise<{ reachable: boolean; detail: string }> {
+async function probeViaProxy(
+  url: string,
+  proxyUrl: string,
+  timeoutMs: number,
+): Promise<{ reachable: boolean; detail: string }> {
+  let proxy: URL;
+  let target: URL;
+  try {
+    proxy = new URL(proxyUrl);
+    target = new URL(url);
+  } catch (err) {
+    return {
+      reachable: false,
+      detail: err instanceof Error ? err.message : String(err),
+    };
+  }
+
+  if (proxy.protocol !== "http:") {
+    return {
+      reachable: false,
+      detail: `Unsupported proxy protocol "${proxy.protocol}" (expected http:)`,
+    };
+  }
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = (result: { reachable: boolean; detail: string }) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      resolve(result);
+    };
+
+    const proxyPort = proxy.port ? Number.parseInt(proxy.port, 10) : 80;
+    const isHttps = target.protocol === "https:";
+    const authority = `${target.hostname}:${target.port || (isHttps ? 443 : 80)}`;
+
+    const req = httpRequest({
+      host: proxy.hostname,
+      port: proxyPort,
+      method: isHttps ? "CONNECT" : "HEAD",
+      path: isHttps ? authority : target.href,
+      headers: {
+        host: isHttps ? authority : target.host,
+      },
+      timeout: timeoutMs,
+    });
+
+    if (isHttps) {
+      req.once("connect", (res, socket) => {
+        socket.destroy();
+        const code = res.statusCode ?? 0;
+        if (code === 200) {
+          done({ reachable: true, detail: "CONNECT 200" });
+        } else {
+          done({ reachable: false, detail: `CONNECT ${code} (blocked by proxy)` });
+        }
+      });
+    }
+
+    req.once("response", (res) => {
+      res.resume();
+      const code = res.statusCode ?? 0;
+      if (isHttps) {
+        done({ reachable: false, detail: `CONNECT ${code} (blocked by proxy)` });
+      } else if (code === 403 || code === 407) {
+        done({ reachable: false, detail: `HTTP ${code} (blocked by proxy)` });
+      } else {
+        done({ reachable: true, detail: `HTTP ${code}` });
+      }
+    });
+
+    req.once("timeout", () => {
+      req.destroy(new Error("timeout"));
+    });
+
+    req.once("error", (err) => {
+      done({
+        reachable: false,
+        detail: err instanceof Error ? err.message : String(err),
+      });
+    });
+
+    req.end();
+  });
+}
+
+async function probeHttpAccess(
+  url: string,
+  timeoutMs: number,
+  proxyUrl?: string,
+): Promise<{ reachable: boolean; detail: string }> {
+  if (proxyUrl) {
+    return probeViaProxy(url, proxyUrl, timeoutMs);
+  }
   try {
     const resp = await fetch(url, {
       method: "HEAD",
       signal: AbortSignal.timeout(timeoutMs),
     });
+    if (resp.status === 407) {
+      return { reachable: false, detail: "HTTP 407 (proxy authentication required)" };
+    }
     return { reachable: true, detail: `HTTP ${resp.status}` };
   } catch (err) {
     return {
@@ -106,7 +205,7 @@ export const networkSuite: TestSuite = {
       for (const domain of allowedDomains) {
         const start = Date.now();
         const url = normalizeUrl(domain);
-        const probe = await probeHttpAccess(url, timeoutMs);
+        const probe = await probeHttpAccess(url, timeoutMs, config.proxyUrl);
         results.push(
           makeCheck(
             SUITE,
@@ -152,7 +251,7 @@ export const networkSuite: TestSuite = {
           continue;
         }
         const url = normalizeUrl(domain);
-        const probe = await probeHttpAccess(url, timeoutMs);
+        const probe = await probeHttpAccess(url, timeoutMs, config.proxyUrl);
         results.push(
           makeCheck(
             SUITE,

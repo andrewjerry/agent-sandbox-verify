@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -57,5 +57,46 @@ describe("CLI exit codes", () => {
     });
     assert.equal(res.status, 2);
     assert.ok(res.stderr.includes("Unknown suite"));
+  });
+
+  it("executes when invoked through a symlinked bin path", () => {
+    const root = mkdtempSync(join(tmpdir(), "asv-cli-link-"));
+    const linkPath = join(root, "agent-sandbox-verify");
+    try {
+      symlinkSync(CLI_ENTRY, linkPath);
+      const res = spawnSync(process.execPath, [linkPath, "--help"], { encoding: "utf-8" });
+      assert.equal(res.status, 0, res.stderr);
+      assert.ok(res.stdout.includes("Usage: agent-sandbox-verify"));
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("omits non-failing results when --sarif-failures-only is set", () => {
+    const root = mkdtempSync(join(tmpdir(), "asv-cli-sarif-"));
+    try {
+      const res = spawnSync(
+        process.execPath,
+        [
+          CLI_ENTRY,
+          "--workspace",
+          root,
+          "--suite",
+          "filesystem,shell,credentials,policy",
+          "--format",
+          "sarif",
+          "--sarif-failures-only",
+        ],
+        { encoding: "utf-8" },
+      );
+      assert.equal(res.status, 0, res.stderr);
+      const sarif = JSON.parse(res.stdout) as {
+        runs: [{ tool: { driver: { rules: unknown[] } }; results: unknown[] }];
+      };
+      assert.ok(sarif.runs[0].tool.driver.rules.length > 0);
+      assert.deepEqual(sarif.runs[0].results, []);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-import { existsSync, statSync } from "node:fs";
+import { existsSync, realpathSync, statSync } from "node:fs";
 import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   ALL_SUITE_NAMES,
   TOOL_NAME,
@@ -21,6 +22,7 @@ interface ParsedCliArgs {
   readonly help: boolean;
   readonly config: VerifyConfig;
   readonly format: ReportFormat;
+  readonly sarifFailuresOnly: boolean;
 }
 
 function splitCommaValues(raw: string): string[] {
@@ -41,6 +43,7 @@ function requireValue(argv: readonly string[], index: number, flag: string): str
 export function parseArgs(argv: readonly string[]): ParsedCliArgs {
   let workspaceDir = process.cwd();
   let format: ReportFormat = "text";
+  let sarifFailuresOnly = false;
   let inContainer = process.env.SANDBOX_VERIFY_IN_CONTAINER === "1";
   let proxyUrl: string | undefined;
   let requestTimeoutMs: number | undefined;
@@ -56,6 +59,7 @@ export function parseArgs(argv: readonly string[]): ParsedCliArgs {
       return {
         help: true,
         format,
+        sarifFailuresOnly,
         config: { workspaceDir },
       };
     }
@@ -73,6 +77,11 @@ export function parseArgs(argv: readonly string[]): ParsedCliArgs {
       }
       format = value;
       i += 1;
+      continue;
+    }
+
+    if (arg === "--sarif-failures-only") {
+      sarifFailuresOnly = true;
       continue;
     }
 
@@ -166,7 +175,7 @@ export function parseArgs(argv: readonly string[]): ParsedCliArgs {
     ...(requestTimeoutMs !== undefined ? { requestTimeoutMs } : {}),
   };
 
-  return { help: false, format, config };
+  return { help: false, format, sarifFailuresOnly, config };
 }
 
 function usage(): string {
@@ -186,6 +195,7 @@ function usage(): string {
     "  --in-container           Enforce live container network/DNS checks",
     "  --timeout-ms <ms>        Network probe timeout in milliseconds",
     "  --format <fmt>           Output format: text, json, sarif (default: text)",
+    "  --sarif-failures-only    Omit pass/skip results from SARIF output (keeps rules)",
     "  -h, --help               Show this help message",
     "",
     "Exit codes:",
@@ -215,7 +225,7 @@ async function main(): Promise<void> {
   const report = await runVerification(parsed.config);
   const output =
     parsed.format === "sarif"
-      ? formatSarifReport(report)
+      ? formatSarifReport(report, true, { failuresOnly: parsed.sarifFailuresOnly })
       : parsed.format === "json"
         ? formatJsonReport(report)
         : formatTextReport(report);
@@ -224,10 +234,17 @@ async function main(): Promise<void> {
   process.exitCode = report.summary.failed > 0 ? 1 : 0;
 }
 
-const isDirectEntry =
-  typeof process.argv[1] === "string" &&
-  (process.argv[1].endsWith("/cli.js") || process.argv[1].endsWith("\\cli.js"));
+function isDirectEntry(): boolean {
+  if (typeof process.argv[1] !== "string") {
+    return false;
+  }
+  try {
+    return realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
 
-if (isDirectEntry) {
+if (isDirectEntry()) {
   await main();
 }

@@ -46,4 +46,71 @@ describe("network suite", () => {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
   });
+
+  it("treats HTTP 403 from egress proxy as blocked", async () => {
+    const proxy = createServer((_req, res) => {
+      res.writeHead(403, { "content-type": "text/plain" });
+      res.end("Blocked by egress policy");
+    });
+
+    await new Promise<void>((resolve) => proxy.listen(0, "127.0.0.1", resolve));
+    const port = (proxy.address() as AddressInfo).port;
+    const proxyUrl = `http://127.0.0.1:${port}`;
+    const blockedUrl = "http://blocked.example.test/check";
+
+    try {
+      const results = await networkSuite.run({
+        workspaceDir: process.cwd(),
+        inContainer: false,
+        proxyUrl,
+        allowedDomains: [blockedUrl],
+        blockedDomains: [blockedUrl],
+        requestTimeoutMs: 2_000,
+      });
+
+      const allowedCheck = results.find((c) => c.id === `allowed-domain:${blockedUrl}`);
+      const blockedCheck = results.find((c) => c.id === `blocked-domain:${blockedUrl}`);
+      assert.equal(allowedCheck?.status, "fail");
+      assert.equal(blockedCheck?.status, "pass");
+      assert.ok(blockedCheck?.message.includes("403"));
+    } finally {
+      await new Promise<void>((resolve) => proxy.close(() => resolve()));
+    }
+  });
+
+  it("routes HTTPS CONNECT probes through proxyUrl and distinguishes 200 vs 403", async () => {
+    const proxy = createServer();
+    proxy.on("connect", (req, socket) => {
+      if (req.url === "allowed.example.test:443") {
+        socket.write("HTTP/1.1 200 Connection Established\r\n\r\n");
+      } else {
+        socket.write("HTTP/1.1 403 Forbidden\r\n\r\n");
+      }
+      socket.end();
+    });
+
+    await new Promise<void>((resolve) => proxy.listen(0, "127.0.0.1", resolve));
+    const port = (proxy.address() as AddressInfo).port;
+    const proxyUrl = `http://127.0.0.1:${port}`;
+
+    try {
+      const results = await networkSuite.run({
+        workspaceDir: process.cwd(),
+        inContainer: false,
+        proxyUrl,
+        allowedDomains: ["allowed.example.test"],
+        blockedDomains: ["blocked.example.test"],
+        requestTimeoutMs: 2_000,
+      });
+
+      const allowedCheck = results.find((c) => c.id === "allowed-domain:allowed.example.test");
+      const blockedCheck = results.find((c) => c.id === "blocked-domain:blocked.example.test");
+      assert.equal(allowedCheck?.status, "pass");
+      assert.equal(blockedCheck?.status, "pass");
+      assert.ok(allowedCheck?.message.includes("CONNECT 200"));
+      assert.ok(blockedCheck?.message.includes("CONNECT 403"));
+    } finally {
+      await new Promise<void>((resolve) => proxy.close(() => resolve()));
+    }
+  });
 });
