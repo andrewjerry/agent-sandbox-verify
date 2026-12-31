@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.4](https://github.com/andrewjerry/agent-sandbox-verify/compare/v0.1.3...v0.1.4) (2026-12-31)
+
+
+### Bug Fixes
+
+* **docker:** strip unused package managers from runtime image ([74730e5](https://github.com/andrewjerry/agent-sandbox-verify/commit/74730e5684b13e68786085c05e6cccdc6b73a371))
+
 ## [0.1.3](https://github.com/andrewjerry/agent-sandbox-verify/compare/v0.1.2...v0.1.3) (2026-12-31)
 
 
