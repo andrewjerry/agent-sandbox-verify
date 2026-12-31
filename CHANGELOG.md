@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.3](https://github.com/andrewjerry/agent-sandbox-verify/compare/v0.1.2...v0.1.3) (2026-12-31)
+
+
+### Bug Fixes
+
+* **docker:** upgrade runtime OS packages and scan only-fixed CVEs ([73ea0c9](https://github.com/andrewjerry/agent-sandbox-verify/commit/73ea0c9eba222fe17972c0e08eba294d01b87564))
+
 ## [0.1.2](https://github.com/andrewjerry/agent-sandbox-verify/compare/v0.1.1...v0.1.2) (2026-12-31)
 
 
