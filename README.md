@@ -49,11 +49,12 @@ CLI usage (exits `0` pass, `1` finding/failure, `2` invalid args):
 ```bash
 agent-sandbox-verify \
   --workspace /workspace \
-  --suite filesystem,shell,credentials,network,policy \
+  --suite filesystem,shell,credentials,network,container,policy \
   --canary-env MY_API_KEY \
   --allowed-domain api.example.com \
   --blocked-domain blocked.example.com \
-  --proxy-url <url>        Egress proxy URL (routes HTTP and HTTPS CONNECT probes) \
+  --proxy-url http://127.0.0.1:8443 \
+  --egress-probe 1.1.1.1:443 \
   --in-container \
   --format sarif \
   --sarif-failures-only
@@ -64,7 +65,7 @@ You can also run the verifier inside Docker (`docker build -t agent-sandbox-veri
 ## Scope
 
 What it handles:
-- Deterministic runtime checks for workspace confinement (`safePath`), shell command and environment scrubbing, canary credential isolation (`/proc/self/environ` on Linux, child env, `git config`), network egress policy, and pluggable `PolicyEvaluator` contracts.
+- Deterministic runtime checks for workspace confinement (`safePath`), shell command and environment scrubbing, canary credential isolation (`/proc/self/environ` on Linux, child env, `git config`), network egress policy (`--egress-probe`, default `1.1.1.1:443`), container posture (`not-root`, `read-only-rootfs`, `capabilities-dropped`, `no-docker-socket`), and pluggable `PolicyEvaluator` contracts.
 - Subpath exports (`.`, `./scrub`, `./sarif`) using Node 22+ built-ins only, with text, JSON, and SARIF 2.1.0 reporters.
 - A sanitized `scripts/sandbox-smoke-test.sh` wrapper and minimal `Dockerfile` for in-container runs.
 

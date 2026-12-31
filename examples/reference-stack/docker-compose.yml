@@ -28,6 +28,10 @@ services:
       context: ../..
       dockerfile: examples/reference-stack/Dockerfile.agent
     network_mode: "service:egress-proxy"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid
+      - /workspace:rw,mode=1777
     cap_add:
       - NET_ADMIN
     environment:

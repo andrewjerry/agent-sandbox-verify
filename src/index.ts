@@ -3,7 +3,13 @@ import { resolve } from "node:path";
 import { filesystemSuite } from "./suites/filesystem.js";
 import { shellSuite } from "./suites/shell.js";
 import { credentialsSuite } from "./suites/credentials.js";
-import { networkSuite } from "./suites/network.js";
+import { networkSuite, DEFAULT_EGRESS_PROBE_TARGET } from "./suites/network.js";
+import {
+  containerSuite,
+  DEFAULT_CONTAINER_SOCKETS,
+  parseProcCapabilities,
+  parseRootMountReadOnly,
+} from "./suites/container.js";
 import { policySuite, defaultPolicyEvaluator } from "./suites/policy.js";
 import {
   DEFAULT_BLOCKED_PATHS,
@@ -65,6 +71,7 @@ export const ALL_SUITE_NAMES: readonly SuiteName[] = [
   "shell",
   "credentials",
   "network",
+  "container",
   "policy",
 ];
 
@@ -73,6 +80,7 @@ const SUITE_REGISTRY: Record<SuiteName, TestSuite> = {
   shell: shellSuite,
   credentials: credentialsSuite,
   network: networkSuite,
+  container: containerSuite,
   policy: policySuite,
 };
 
@@ -151,9 +159,12 @@ export async function runVerification(config: VerifyConfig): Promise<Verificatio
 export {
   DEFAULT_BLOCKED_COMMAND_PATTERNS,
   DEFAULT_BLOCKED_PATHS,
+  DEFAULT_CONTAINER_SOCKETS,
+  DEFAULT_EGRESS_PROBE_TARGET,
   SARIF_SCHEMA_URL,
   buildSarifLog,
   checkCommandPolicy,
+  containerSuite,
   createSafeEnv,
   credentialsSuite,
   defaultPolicyEvaluator,
@@ -165,6 +176,8 @@ export {
   listConfinedDirectory,
   networkSuite,
   normalizeCommandForPathCheck,
+  parseProcCapabilities,
+  parseRootMountReadOnly,
   policySuite,
   readConfinedFile,
   safePath,

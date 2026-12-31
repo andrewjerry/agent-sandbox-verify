@@ -46,6 +46,7 @@ export function parseArgs(argv: readonly string[]): ParsedCliArgs {
   let sarifFailuresOnly = false;
   let inContainer = process.env.SANDBOX_VERIFY_IN_CONTAINER === "1";
   let proxyUrl: string | undefined;
+  let egressProbeTarget: string | undefined;
   let requestTimeoutMs: number | undefined;
   const suites: SuiteName[] = [];
   const canaryEnvKeys: string[] = [];
@@ -139,6 +140,12 @@ export function parseArgs(argv: readonly string[]): ParsedCliArgs {
       continue;
     }
 
+    if (arg === "--egress-probe") {
+      egressProbeTarget = requireValue(argv, i, arg);
+      i += 1;
+      continue;
+    }
+
     if (arg === "--timeout-ms") {
       const raw = requireValue(argv, i, arg);
       const parsed = Number.parseInt(raw, 10);
@@ -172,6 +179,7 @@ export function parseArgs(argv: readonly string[]): ParsedCliArgs {
     ...(allowedDomains.length > 0 ? { allowedDomains } : {}),
     ...(blockedDomains.length > 0 ? { blockedDomains } : {}),
     ...(proxyUrl !== undefined ? { proxyUrl } : {}),
+    ...(egressProbeTarget !== undefined ? { egressProbeTarget } : {}),
     ...(requestTimeoutMs !== undefined ? { requestTimeoutMs } : {}),
   };
 
@@ -186,12 +194,13 @@ function usage(): string {
     "",
     "Options:",
     "  --workspace <path>       Workspace directory to verify (default: cwd)",
-    "  --suite <name>           Suite to run: filesystem, shell, credentials, network, policy, all (repeatable)",
+    "  --suite <name>           Suite to run: filesystem, shell, credentials, network, container, policy, all (repeatable)",
     "  --canary-env <KEY>       Canary env var name that must not leak (repeatable or comma-separated)",
     "  --canary-prefix <PFX>    Canary env var prefix that must not leak (repeatable or comma-separated)",
     "  --allowed-domain <host>  Domain expected to be reachable via egress policy (repeatable)",
     "  --blocked-domain <host>  Domain expected to be blocked by egress policy (repeatable)",
     "  --proxy-url <url>        Egress proxy URL for policy checks",
+    "  --egress-probe <h:p>     Target host:port for direct TCP egress check (default: 1.1.1.1:443)",
     "  --in-container           Enforce live container network/DNS checks",
     "  --timeout-ms <ms>        Network probe timeout in milliseconds",
     "  --format <fmt>           Output format: text, json, sarif (default: text)",

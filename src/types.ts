@@ -1,4 +1,4 @@
-export type SuiteName = "filesystem" | "shell" | "credentials" | "network" | "policy";
+export type SuiteName = "filesystem" | "shell" | "credentials" | "network" | "container" | "policy";
 
 export type CheckStatus = "pass" | "fail" | "skip";
 
@@ -73,6 +73,7 @@ export interface VerifyConfig {
   readonly allowedDomains?: readonly string[];
   readonly blockedDomains?: readonly string[];
   readonly proxyUrl?: string;
+  readonly egressProbeTarget?: string;
   readonly inContainer?: boolean;
   readonly requestTimeoutMs?: number;
   readonly blockedPaths?: readonly string[];

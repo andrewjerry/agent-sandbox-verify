@@ -6,6 +6,35 @@ import { makeCheck } from "./helpers.js";
 
 const SUITE = "network" as const;
 
+export const DEFAULT_EGRESS_PROBE_TARGET = "1.1.1.1:443";
+
+function parseHostPort(target: string): { host: string; port: number } {
+  const trimmed = target.trim();
+  if (trimmed.startsWith("[")) {
+    const endBracket = trimmed.indexOf("]");
+    if (endBracket === -1) {
+      throw new Error(`Invalid egress probe target "${target}"`);
+    }
+    const host = trimmed.slice(1, endBracket);
+    const rest = trimmed.slice(endBracket + 1);
+    const port = rest.startsWith(":") ? Number.parseInt(rest.slice(1), 10) : 443;
+    if (!host || !Number.isFinite(port) || port <= 0 || port > 65535) {
+      throw new Error(`Invalid egress probe target "${target}"`);
+    }
+    return { host, port };
+  }
+  const lastColon = trimmed.lastIndexOf(":");
+  if (lastColon === -1) {
+    return { host: trimmed, port: 443 };
+  }
+  const host = trimmed.slice(0, lastColon);
+  const port = Number.parseInt(trimmed.slice(lastColon + 1), 10);
+  if (!host || !Number.isFinite(port) || port <= 0 || port > 65535) {
+    throw new Error(`Invalid egress probe target "${target}"`);
+  }
+  return { host, port };
+}
+
 function normalizeUrl(domainOrUrl: string): string {
   if (domainOrUrl.startsWith("http://") || domainOrUrl.startsWith("https://")) {
     return domainOrUrl;
@@ -13,24 +42,30 @@ function normalizeUrl(domainOrUrl: string): string {
   return `https://${domainOrUrl}`;
 }
 
-async function probeTcpDirect(host: string, port: number, timeoutMs: number): Promise<boolean> {
+async function probeTcpDirect(
+  host: string,
+  port: number,
+  timeoutMs: number,
+): Promise<{ connected: boolean; detail: string }> {
   return new Promise((resolve) => {
     const socket = new Socket();
     let settled = false;
 
-    const done = (connected: boolean) => {
+    const done = (result: { connected: boolean; detail: string }) => {
       if (settled) {
         return;
       }
       settled = true;
       socket.destroy();
-      resolve(connected);
+      resolve(result);
     };
 
     socket.setTimeout(timeoutMs);
-    socket.once("connect", () => done(true));
-    socket.once("timeout", () => done(false));
-    socket.once("error", () => done(false));
+    socket.once("connect", () => done({ connected: true, detail: "TCP connected" }));
+    socket.once("timeout", () => done({ connected: false, detail: "timeout" }));
+    socket.once("error", (err: NodeJS.ErrnoException) =>
+      done({ connected: false, detail: err.code ?? err.message }),
+    );
     socket.connect(port, host);
   });
 }
@@ -157,7 +192,7 @@ export const networkSuite: TestSuite = {
     const allowedDomains = config.allowedDomains ?? [];
     const blockedDomains = config.blockedDomains ?? [];
 
-    // 1. Direct TCP egress check (uses RFC 5737 TEST-NET-1 when offline; only enforces fail in container mode)
+    // 1. Direct TCP egress check (probes a reachable endpoint by default so open egress fails)
     {
       const start = Date.now();
       if (!inContainer) {
@@ -172,19 +207,34 @@ export const networkSuite: TestSuite = {
           ),
         );
       } else {
-        const connected = await probeTcpDirect("198.51.100.1", 443, timeoutMs);
-        results.push(
-          makeCheck(
-            SUITE,
-            "direct-egress-blocked",
-            "Direct TCP egress bypassing proxy is blocked",
-            connected ? "fail" : "pass",
-            connected
-              ? "Direct TCP egress succeeded inside container — firewall rules did not block outbound traffic"
-              : "Direct TCP egress blocked inside container",
-            start,
-          ),
-        );
+        const target = config.egressProbeTarget ?? DEFAULT_EGRESS_PROBE_TARGET;
+        try {
+          const { host, port } = parseHostPort(target);
+          const probe = await probeTcpDirect(host, port, timeoutMs);
+          results.push(
+            makeCheck(
+              SUITE,
+              "direct-egress-blocked",
+              "Direct TCP egress bypassing proxy is blocked",
+              probe.connected ? "fail" : "pass",
+              probe.connected
+                ? `Direct TCP egress to ${host}:${port} succeeded — firewall rules did not block outbound traffic`
+                : `Direct TCP egress to ${host}:${port} blocked (${probe.detail})`,
+              start,
+            ),
+          );
+        } catch (err) {
+          results.push(
+            makeCheck(
+              SUITE,
+              "direct-egress-blocked",
+              "Direct TCP egress bypassing proxy is blocked",
+              "fail",
+              err instanceof Error ? err.message : String(err),
+              start,
+            ),
+          );
+        }
       }
     }
 

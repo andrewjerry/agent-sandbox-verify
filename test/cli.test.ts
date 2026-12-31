@@ -99,4 +99,33 @@ describe("CLI exit codes", () => {
       rmSync(root, { recursive: true, force: true });
     }
   });
+
+  it("accepts --suite container and --egress-probe flags", () => {
+    const root = mkdtempSync(join(tmpdir(), "asv-cli-container-"));
+    try {
+      const res = spawnSync(
+        process.execPath,
+        [
+          CLI_ENTRY,
+          "--workspace",
+          root,
+          "--suite",
+          "container,network",
+          "--egress-probe",
+          "127.0.0.1:1",
+          "--format",
+          "json",
+        ],
+        { encoding: "utf-8" },
+      );
+      assert.equal(res.status, 0, res.stderr);
+      const report = JSON.parse(res.stdout) as { suites: Array<{ suite: string }> };
+      assert.deepEqual(
+        report.suites.map((s) => s.suite),
+        ["container", "network"],
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
 });

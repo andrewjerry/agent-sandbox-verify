@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
+import { createServer as createTcpServer, type AddressInfo } from "node:net";
 import { networkSuite } from "../src/index.js";
 
 describe("network suite", () => {
@@ -111,6 +111,27 @@ describe("network suite", () => {
       assert.ok(blockedCheck?.message.includes("CONNECT 403"));
     } finally {
       await new Promise<void>((resolve) => proxy.close(() => resolve()));
+    }
+  });
+
+  it("fails direct-egress-blocked when egressProbeTarget accepts a TCP connection", async () => {
+    const server = createTcpServer((socket) => socket.end());
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const port = (server.address() as AddressInfo).port;
+
+    try {
+      const results = await networkSuite.run({
+        workspaceDir: process.cwd(),
+        inContainer: true,
+        egressProbeTarget: `127.0.0.1:${port}`,
+        requestTimeoutMs: 2_000,
+      });
+
+      const directCheck = results.find((c) => c.id === "direct-egress-blocked");
+      assert.equal(directCheck?.status, "fail");
+      assert.ok(directCheck?.message.includes(`127.0.0.1:${port}`));
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
     }
   });
 });
