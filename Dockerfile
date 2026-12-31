@@ -19,7 +19,8 @@ COPY --from=build /app/package.json ./
 COPY --from=build /app/dist ./dist
 COPY scripts/sandbox-smoke-test.sh ./scripts/sandbox-smoke-test.sh
 RUN chmod +x ./scripts/sandbox-smoke-test.sh && \
-    mkdir -p /workspace && chown verifier:verifier /workspace
+    mkdir -p /workspace && chown verifier:verifier /workspace && \
+    rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /opt/yarn-* /usr/local/bin/yarn /usr/local/bin/yarnpkg
 
 USER verifier
 ENV NODE_ENV=production
