@@ -54,6 +54,18 @@ jobs:
           load: true
           tags: agent-sandbox-verify:ci
 
+  integration-stack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run 3-container reference stack proof
+        run: docker compose -f examples/reference-stack/docker-compose.yml up --build --abort-on-container-exit --exit-code-from agent
+
+      - name: Tear down reference stack
+        if: always()
+        run: docker compose -f examples/reference-stack/docker-compose.yml down -v
+
   secret-scan:
     runs-on: ubuntu-latest
     steps:

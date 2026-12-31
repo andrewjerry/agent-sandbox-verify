@@ -4,6 +4,7 @@ node_modules
 dist
 coverage
 examples
+!examples/reference-stack
 test
 *.md
 !README.md

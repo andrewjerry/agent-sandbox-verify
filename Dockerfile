@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 
-FROM node:22-alpine AS build
+FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS build
 WORKDIR /app
 
 COPY package.json package-lock.json tsconfig.json ./
@@ -8,7 +8,10 @@ RUN npm ci --ignore-scripts
 COPY src ./src
 RUN npm run build
 
-FROM node:22-alpine AS runtime
+FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS runtime
+LABEL org.opencontainers.image.source="https://github.com/andrewjerry/agent-sandbox-verify" \
+      org.opencontainers.image.licenses="Apache-2.0" \
+      org.opencontainers.image.description="Empirical runtime security verification harness for containerized AI agent sandboxes."
 RUN addgroup -S verifier && adduser -S -G verifier verifier
 WORKDIR /app
 

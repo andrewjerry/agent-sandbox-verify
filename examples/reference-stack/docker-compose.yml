@@ -1,0 +1,42 @@
+services:
+  upstream-stub:
+    image: node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400
+    command: ["node", "/stub/upstream-stub.mjs"]
+    volumes:
+      - ./upstream-stub.mjs:/stub/upstream-stub.mjs:ro
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  egress-proxy:
+    build:
+      context: .
+      dockerfile: Dockerfile.proxy
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      upstream-stub:
+        condition: service_started
+
+  agent:
+    build:
+      context: ../..
+      dockerfile: examples/reference-stack/Dockerfile.agent
+    network_mode: "service:egress-proxy"
+    cap_add:
+      - NET_ADMIN
+    environment:
+      AGENT_USER: agent
+      PROXY_UID: "10001"
+      HTTP_PROXY: http://127.0.0.1:8443
+      HTTPS_PROXY: http://127.0.0.1:8443
+    depends_on:
+      egress-proxy:
+        condition: service_healthy
+      upstream-stub:
+        condition: service_started
