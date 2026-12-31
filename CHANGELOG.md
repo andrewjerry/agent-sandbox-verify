@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.5](https://github.com/andrewjerry/agent-sandbox-verify/compare/v0.1.4...v0.1.5) (2026-12-31)
+
+
+### Features
+
+* add container posture suite and fix direct-egress TCP probe ([4653c37](https://github.com/andrewjerry/agent-sandbox-verify/commit/4653c377b0c6dc20a82f2747d358a685ed2dc267))
+
 ## [0.1.4](https://github.com/andrewjerry/agent-sandbox-verify/compare/v0.1.3...v0.1.4) (2026-12-31)
 
 
