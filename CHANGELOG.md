@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2](https://github.com/andrewjerry/agent-sandbox-verify/compare/v0.1.1...v0.1.2) (2026-12-31)
+
+
+### Features
+
+* add signed GHCR image publishing and 3-container reference stack CI proof ([eebfd7d](https://github.com/andrewjerry/agent-sandbox-verify/commit/eebfd7d33bb9d4ef6f85cb5e4b4454b6e71f5a79))
+
 ## [0.1.1](https://github.com/andrewjerry/agent-sandbox-verify/compare/v0.1.0...v0.1.1) (2026-12-31)
 
 
